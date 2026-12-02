@@ -9,6 +9,11 @@
  *   - harus mengembalikan plaintext asli dari ciphertext dan tag Test Case 16
  *   - harus melempar IntegrityError bila satu bit ciphertext, tag, AAD, atau IV
  *     diubah, bila kunci salah, atau bila tag terpotong
+ *
+ * - validasi parameter (aesGcmEncrypt dan aesGcmDecrypt)
+ *   - harus menolak kunci yang bukan 32 byte dengan AES_GCM.INVALID_KEY_LENGTH
+ *   - harus menolak IV yang bukan 12 byte dengan AES_GCM.INVALID_IV_LENGTH
+ *   - kesalahan parameter tidak boleh tersamar menjadi IntegrityError
  */
 import {aesGcmDecrypt, aesGcmEncrypt} from '../aesGcm';
 import {IntegrityError} from '../../errors/IntegrityError';
@@ -107,4 +112,57 @@ describe('aesGcmDecrypt integrity', () => {
     // Assert
     expect(decrypt).toThrow(IntegrityError);
   });
+});
+
+describe('aesGcm parameter validation', () => {
+  const validKey = hex(TC16.key);
+  const validIv = hex(TC16.iv);
+  const plaintext = hex(TC16.plaintext);
+  const ciphertext = hex(TC16.ciphertext);
+  const tag = hex(TC16.tag);
+  const aad = hex(TC16.aad);
+
+  const invalidParams = [
+    {
+      case: 'key is 16 bytes',
+      key: Buffer.alloc(16),
+      iv: validIv,
+      expected: 'AES_GCM.INVALID_KEY_LENGTH',
+    },
+    {
+      case: 'IV is 16 bytes',
+      key: validKey,
+      iv: Buffer.alloc(16),
+      expected: 'AES_GCM.INVALID_IV_LENGTH',
+    },
+    {
+      case: 'IV is 8 bytes',
+      key: validKey,
+      iv: Buffer.alloc(8),
+      expected: 'AES_GCM.INVALID_IV_LENGTH',
+    },
+  ];
+
+  it.each(invalidParams)(
+    'should reject encryption when $case',
+    ({key, iv, expected}) => {
+      // Action
+      const encrypt = () => aesGcmEncrypt(key, iv, plaintext, aad);
+
+      // Assert
+      expect(encrypt).toThrow(expected);
+    },
+  );
+
+  it.each(invalidParams)(
+    'should reject decryption when $case without masking it as IntegrityError',
+    ({key, iv, expected}) => {
+      // Action
+      const decrypt = () => aesGcmDecrypt(key, iv, ciphertext, tag, aad);
+
+      // Assert
+      expect(decrypt).toThrow(expected);
+      expect(decrypt).not.toThrow(IntegrityError);
+    },
+  );
 });

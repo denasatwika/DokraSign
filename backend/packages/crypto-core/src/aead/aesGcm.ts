@@ -2,11 +2,22 @@ import {createCipheriv, createDecipheriv} from 'node:crypto';
 import {IntegrityError} from '../errors/IntegrityError';
 
 const ALGORITHM = 'aes-256-gcm';
+const KEY_LENGTH = 32;
+const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
 
 export interface AesGcmResult {
   ciphertext: Uint8Array;
   tag: Uint8Array;
+}
+
+function assertKeyAndIv(key: Uint8Array, iv: Uint8Array): void {
+  if (key.length !== KEY_LENGTH) {
+    throw new Error('AES_GCM.INVALID_KEY_LENGTH');
+  }
+  if (iv.length !== IV_LENGTH) {
+    throw new Error('AES_GCM.INVALID_IV_LENGTH');
+  }
 }
 
 export function aesGcmEncrypt(
@@ -15,6 +26,7 @@ export function aesGcmEncrypt(
   plaintext: Uint8Array,
   aad: Uint8Array,
 ): AesGcmResult {
+  assertKeyAndIv(key, iv);
   const cipher = createCipheriv(ALGORITHM, key, iv, {
     authTagLength: TAG_LENGTH,
   });
@@ -30,6 +42,7 @@ export function aesGcmDecrypt(
   tag: Uint8Array,
   aad: Uint8Array,
 ): Uint8Array {
+  assertKeyAndIv(key, iv);
   try {
     const decipher = createDecipheriv(ALGORITHM, key, iv, {
       authTagLength: TAG_LENGTH,
